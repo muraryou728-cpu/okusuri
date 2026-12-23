@@ -232,14 +232,15 @@ input::-webkit-date-and-time-value{text-align:left}
 <main class="in">
   <div id="note" hidden><div class="in" style="padding-inline:0"><span id="noteText"></span><button id="retry" data-a="retry" hidden>もう一度保存</button></div></div>
   <p id="loading" class="empty">読み込んでいます…</p>
+  <div id="bk" style="margin-bottom:28px" hidden></div>
   <section id="v-visit" hidden></section>
   <section id="v-today" hidden><div id="prn"></div><div id="extra"></div><div id="slots"></div></section>
   <section id="v-meds" hidden>
     <input id="q" type="search" autocomplete="off" placeholder="薬の名前でさがす" aria-label="薬の名前でさがす" style="margin-bottom:16px">
     <div id="list"></div>
     <details class="card"><summary><span>データの取り込みと控え</span></summary>
-      <div style="padding-bottom:18px"><p class="sub">Excelなどの表から薬をまとめて登録できます。機種変更や故障に備えて、全データの控えをコピーして残すこともできます。</p>
-      <div class="acts"><button class="soft" data-a="import">表から取り込む</button><button class="soft" data-a="backup">控えをコピー</button><button class="soft" data-a="restore">控えから戻す</button></div></div></details>
+      <div style="padding-bottom:18px"><p class="sub">Excelなどの表から薬をまとめて登録できます。機種変更や故障に備えて、全データの控えを残すこともできます。<span id="bkLast"></span></p>
+      <div class="acts"><button class="soft" data-a="import">表から取り込む</button><button class="soft" data-a="backup">控えを残す</button><button class="soft" data-a="restore">控えから戻す</button></div></div></details>
   </section>
 </main>
 <nav aria-label="画面の切り替え"><div>
@@ -314,8 +315,22 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const meds=()=>Object.values(S).filter(d=>d.kind==='med').sort((a,b)=>(a.order||0)-(b.order||0));
 const conf=()=>S.settings||{kind:'settings',id:'settings',visit:'',buffer:0};
 const lsStore={
-  load(){try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch{S={}}},
-  async set(){localStorage.setItem(KEY,JSON.stringify(S))},async del(){localStorage.setItem(KEY,JSON.stringify(S))}};
+  // 読めないときは、元の文字を別に残してから、予備（保存のたびに書く写し）で始める
+  load(){let raw=null;S={};try{raw=localStorage.getItem(KEY)}catch{return}
+    const main=readDocs(raw);if(main){S=main;return}
+    let w=null;try{w=JSON.parse(localStorage.getItem(KEY+'-spare'))}catch{}
+    const spare=readDocs(w?.data);
+    if(raw!==null)try{localStorage.setItem(KEY+'-broken',raw)}catch{}
+    if(spare&&Object.keys(spare).length){S=spare;try{localStorage.setItem(KEY,w.data)}catch{}lsStore.msg=`記録を読み込めなかったため、${jt(w.at)}に保存した予備から戻しました。お薬の残りが合っているか確かめてください。`}
+    else if(raw!==null)lsStore.msg='記録を読み込めませんでした。控えがあれば、「お薬」の「控えから戻す」で戻せます。'},
+  async set(){const t=JSON.stringify(S);localStorage.setItem(KEY,t);try{localStorage.setItem(KEY+'-spare',JSON.stringify({at:Date.now(),data:t}))}catch(e){console.warn(e)}},async del(){return lsStore.set()}};
+function readDocs(t){try{const d=JSON.parse(t);return d&&typeof d==='object'&&!Array.isArray(d)?d:null}catch{return null}}
+/* 控え：最後に残した日と、「あとで」を押した日 */
+const BK='okusuri-backup';
+const bk=()=>{try{return JSON.parse(localStorage.getItem(BK))||{}}catch{return{}}};
+const setBk=o=>{try{localStorage.setItem(BK,JSON.stringify({...bk(),...o}))}catch{}render()};
+const bkDays=()=>{const a=bk().at;return a?diff(iso(new Date(a)),today()):null};
+const bkName=()=>`おくすり控え_${today()}.txt`;
 function put(doc,quiet){doc=clone(doc);S[doc.id]=doc;dirty[doc.id]={v:doc};pump(doc.id);if(!quiet)render()}
 function remove(id){delete S[id];dirty[id]={v:null};pump(id);render()}
 async function pump(id){
@@ -324,7 +339,7 @@ async function pump(id){
   catch(e){console.error(e);failed.add(id);if(!dirty[id])dirty[id]=job}
   delete busy[id];
   $('retry').hidden=!failed.size;
-  if(failed.size)note('保存できていない変更があります。スマホの空き容量を確認してください。');else{if(store.note&&!meds().length)note(store.note);else $('note').hidden=true;if(dirty[id])pump(id)}}
+  if(failed.size)note('保存できていない変更があります。スマホの空き容量を確認してください。');else{if(store.note&&(lsStore.msg||!meds().length))note(store.note);else $('note').hidden=true;if(dirty[id])pump(id)}}
 function note(t){$('noteText').textContent=t;$('note').hidden=false}
 async function boot(){
   const c=window.claude;let db=null,uid=null;
@@ -345,6 +360,7 @@ async function boot(){
     store=lsStore;lsStore.load();
     if(phone&&!installed&&!meds().length){store.note='入力を始める前に、ホーム画面に追加してください。追加のしかたは「使い方」にあります。';note(store.note)}
     navigator.storage?.persist?.().catch(()=>{});
+    if(lsStore.msg)note(store.note=lsStore.msg);else if(readDocs(localStorage.getItem(KEY))&&meds().length&&!localStorage.getItem(KEY+'-spare'))lsStore.set().catch(console.error);
     start();if(!localStorage.getItem('okusuri-seen')&&!meds().length)openForm({type:'intro'})}}
 function start(){const first=!ready;ready=true;$('loading').hidden=true;render();if(first&&form)openForm(form)}
 
@@ -381,7 +397,11 @@ function render(){
   for(const k of['visit','today','meds'])$('v-'+k).hidden=k!==tab;
   const r=range();
   $('visit').innerHTML=`<div class="hero">${SPRIG}${hero[tab](r)}</div>`;spin();
-  drawVisit(r);drawToday();drawList()}
+  drawVisit(r);drawToday();drawList();drawBk(r)}
+function drawBk(r){const n=bkDays(),later=bk().later,L=meds().length;
+  $('bkLast').textContent=n===null?'控えはまだありません。':`前回の控え：${jd(iso(new Date(bk().at)))}`;
+  const show=tab==='visit'&&L&&(n===null||n>=14)&&!(later&&diff(later,today())<3)&&!(r&&r.to<=0);$('bk').hidden=!show;
+  if(show)$('bk').innerHTML=`<div class="card" style="padding-block:16px"><h3>控えを残しておきましょう</h3><p class="sub">${n===null?'スマホの故障や機種変更に備えて、記録の控えをスマホの外に残せます。':`前回の控えから${n}日たちました。`}</p><div class="acts"><button class="main" data-a="backup">控えを残す</button><button class="text" data-a="later">あとで</button></div></div>`}
 const dayGroups=(d,t)=>{const DL=meds().filter(m=>m.mode==='daily'&&d>=m.base.date);return SLOTS.map(([k,l])=>[k,l,DL.map(m=>[m,doses(m,d).find(x=>x[0]===k)]).filter(x=>x[1])]).filter(g=>g[2].length)};
 const tally=(d,t)=>{let n=0,a=0;for(const[k,,L]of dayGroups(d,t))for(const[m]of L){a++;if(taken(m,d,k,t))n++}return[n,a]};
 const hero={
@@ -449,7 +469,7 @@ doctor(f){const r=range(),t=today(),n=f.n||(r&&r.to>0?r.to:0),b=conf().buffer||0
 help(){return`<h2 tabindex="-1" autofocus style="outline:0">はじめに</h2><p>次の受診日までにお薬がいくつ必要かを計算して、もらう数を先生に伝えるための手帳です。</p>
  ${phone&&!installed?`<div class="card" style="padding-block:16px"><h3>先にホーム画面へ追加してください</h3><p class="sub">追加する前に入力した内容は、引き継がれないことがあります。</p><ol>${/Line\//.test(navigator.userAgent)?`<li>LINEのメニューから「${ios?'Safari':'ほかのブラウザ'}で開く」を選ぶ</li>`:''}${ios?'<li>Safariの共有ボタン（四角から上向き矢印）を押す</li><li>「ホーム画面に追加」を選ぶ</li>':'<li>Chromeの右上のメニューを開く</li><li>「ホーム画面に追加」を選ぶ</li>'}<li>ホーム画面の「おくすり」から開き直す</li></ol></div>`:''}
  <div><h3>使い方</h3><ol><li>「お薬」で、薬の名前・飲み方・いまの残りを入れる</li><li>「受診」で、次の受診日を入れる</li><li>もらうお薬と数が出るので、先生に伝える</li><li>帰ったら「受診後の入力」で、受け取った数を足す</li></ol><p class="sub" style="margin-top:8px">決まって飲むお薬は、日がたつと自動で残りを減らします。ときどき実際の数を数えて「数え直す」で合わせると安心です。予定になかった日や、いつもより多く飲んだときは、「今日」の「予定になかったお薬を記録」で残せます。</p></div>
- <div><h3>大切なこと</h3><p>飲み方や量は、必ず先生・薬剤師の指示に従ってください。このアプリの数字は目安で、飲んでよいかどうかは判断しません。</p><p style="margin-top:8px">入力した内容は、このスマホの中だけに保存され、ほかの人には送られません。機種変更や故障に備えて、ときどき「お薬」の「控えをコピー」で、メモなどに残してください。</p></div>
+ <div><h3>大切なこと</h3><p>飲み方や量は、必ず先生・薬剤師の指示に従ってください。このアプリの数字は目安で、飲んでよいかどうかは判断しません。</p><p style="margin-top:8px">入力した内容は、このスマホの中だけに保存され、ほかの人には送られません。機種変更や故障に備えて、ときどき「お薬」の「控えを残す」で、スマホの外にも残してください。</p></div>
  <div><h3>ご要望・ご感想</h3><p>使いにくいところや、ほしい機能を教えてください。Googleフォームが開きます。送られるのは、フォームに書いた内容だけです。</p><a class="soft" style="margin-top:12px" href="${FORM}" target="_blank" rel="noopener noreferrer">要望を送る</a><p class="sub" style="margin-top:8px">体調やお薬のご相談は、先生・薬剤師にお願いします。</p></div>
  <div class="foot"><button type="button" class="main" data-a="seen">わかりました</button></div>`},
 visit(){const c=conf();return`<h2 tabindex="-1" autofocus style="outline:0">次の受診日</h2><label>受診日<input type="date" name="visit" required min="${today()}" value="${c.visit}"></label><div class="chips" style="margin-top:-10px">${WK.map(w=>`<button type="button" data-a="wk" data-n="${w*7}">${w}週間後</button>`).join('')}</div><div class="row"><div><h3>予備の日数</h3><p class="sub">受診が延びたときのための余裕</p></div>${stepper('buffer',c.buffer,'予備の日数')}</div><p class="sub">今日から受診日の前日までの分を計算します。当日の分も持っておきたいときは、予備を1日にしてください。</p>${ok('決める')}`},
@@ -480,7 +500,8 @@ extra(){const t=today(),d=day||t,R={prn:0,none:1,daily:2},L=meds().slice().sort(
 uses(f){const m=S[f.id],dl=m.mode==='daily',T=dl?doses(m,(f.at||today()).slice(0,10)):[];return`<h2 tabindex="-1" autofocus style="outline:0">${esc(m.name)}</h2><div class="row"><b style="font-weight:600;font-size:15px">${dl?'予定外に飲んだ量':'使った量'}（${u(m)}）</b>${stepper('n',m.one||Object.values(m.dose||{})[0]||1,'飲んだ量')}</div><label>飲んだ時刻<span class="sub">空欄なら今</span><input type="datetime-local" name="at" value="${f.at||''}"></label>${dl?`<p class="sum">${T.length?`いつもの分（${T.map(([k,n])=>SLOTS.find(x=>x[0]===k)[1]+n+u(m)).join('・')}）とは別に、残りから引きます。いつもの分を飲んだときは、「今日」の画面でチェックしてください。`:'この日は飲む予定がない日です。飲んだ分を残りから引きます。'}追加で飲んでよいかは、先生・薬剤師の指示に従ってください。</p>`:''}<div><h3 style="margin-bottom:8px">これまでの記録</h3><ul class="card">${(m.uses||[]).slice().sort((a,b)=>b.at-a.at).slice(0,40).map(x=>`<li class="row"><span>${jt(x.at)}　${x.n}${u(m)}</span><button type="button" class="text" data-a="unuse" data-u="${x.id}">消す</button></li>`).join('')||'<li class="sub">まだありません</li>'}</ul></div>${ok('記録する')}`},
 check(f){return`<h2>記録の前に確認</h2>${f.why.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}<p>まだ飲んでいなければ、薬剤師か先生に確認してください。すでに飲んだ場合は、残数を合わせるため記録してください。</p>${ok('飲んだので記録')}`},
 import(f){return`<h2>表から取り込む</h2><p class="sub">Excelで「薬剤名・1日量・現在残薬」を見出しごと選んでコピーし、貼り付けます。「薬の名前,1日量,残数」とカンマで区切った文字でも大丈夫です。1日量が空の薬は、残数だけ取り込みます。</p><label>表の内容<textarea name="text" required></textarea></label><label>残りを数えた日<span class="sub">その日から今日までに飲んだ分は、自動で引きます。</span><input type="date" name="date" required max="${today()}" value="${today()}"></label><div id="pv"></div>${ok('取り込む')}`},
-restore(){return`<h2>控えから戻す</h2><p>控えにあるお薬と受診日で、同じお薬のいまのデータを上書きします。</p><label>控えの文字<textarea name="text" required></textarea></label>${ok('戻す')}`},
+backup(){return`<h2 tabindex="-1" autofocus style="outline:0">控えを残す</h2><p>いまの記録をまるごと残します。スマホが故障したり、機種を変えたりしても、この控えから戻せます。</p>${canFile()?'<div><button type="button" class="main" style="width:100%" data-a="bkSend">ファイルで残す</button><p class="sub" style="margin-top:8px">'+(ios?'「“ファイル”に保存」を選び、保存先を「iCloud Drive」にしてください。「このiPhone内」では、故障したときに控えも失われます。':'次の画面で、Googleドライブなど、スマホの外の保存先を選んでください。')+'</p></div>':''}<div><button type="button" class="${canFile()?'soft':'main'}" style="width:100%" data-a="bkCopy">文字でコピーする</button><p class="sub" style="margin-top:8px">コピーしたあと、メモアプリなどに貼り付けてください。</p></div><p class="sum">控えには、お薬の名前と飲んだ記録が入っています。ほかの人に見られない場所に残してください。</p><div class="foot"><button type="button" data-a="close">閉じる</button></div>`},
+restore(){return`<h2>控えから戻す</h2><p>控えにあるお薬と受診日で、同じお薬のいまのデータを上書きします。</p><label>控えのファイル<input type="file" id="bkFile" accept=".txt,text/plain"></label><label>または、控えの文字<textarea name="text" required></textarea></label>${ok('戻す')}`},
 show(f){return`<h2>${esc(f.title)}</h2><p>自動でコピーできませんでした。下の文字を長押ししてコピーしてください。</p><textarea readonly name="text">${esc(f.text)}</textarea><div class="foot"><button type="button" data-a="close">閉じる</button></div>`}};
 const ok=t=>`<div class="foot"><p class="warn" id="err" role="alert"></p><div class="g2"><button type="button" data-a="close">やめる</button><button class="main">${t}</button></div></div>`;
 function vals(){const o={},f=$('dlg').querySelector('form');if(f)for(const e of f.elements)if(e.name&&!(e.type==='radio'&&!e.checked))o[e.name]=e.type==='checkbox'?e.checked:e.value;return o}
@@ -574,6 +595,8 @@ function letter(){
   return[`次の受診 ${jd(conf().visit)}まで（${r.days}日分${conf().buffer?`、予備${conf().buffer}日を含む`:''}）`,'','【足りない薬】',...(A.length?A.map(x=>`${l(x)}あと${x.c.short}${x.m.unit}（残り${x.c.have}／必要${x.c.need}${x.m.mode==='prn'?'の見込み':''}）${exl(x)}`):['なし']),...(B.length?['','【足りる薬】',...B.map(x=>`${l(x)}${x.c.over}${x.m.unit}余る${exl(x)}`)]:[]),...(C.length?['','【そのほかの残り】',...C.map(x=>`${l(x)}残り${x.c.have}${x.m.unit}`)]:[])].join('\n')}
 function setTick(id,k,v){const m=clone(S[id]),d=day||today(),t=today();m.log=m.log||{};for(const x of Object.keys(m.log))if(x<m.base.date&&x<addD(t,-60))delete m.log[x];m.log[d]={...(m.log[d]||{}),[k]:v};return m}
 const FORM='https://docs.google.com/forms/d/e/1FAIpQLSdqKgPqnq2yllKJvnJ8bhVwJubDS1DKM2ccTP9L80VgHrZyGQ/viewform';
+const bkFile=()=>new File([JSON.stringify(S)],bkName(),{type:'text/plain'});
+function canFile(){try{return!!navigator.canShare?.({files:[bkFile()]})}catch{return false}}
 const A={
   help:()=>openForm({type:'help'}),seen:()=>{try{localStorage.setItem('okusuri-seen','1')}catch{}close()},
   visit:()=>openForm({type:'visit'}),add:()=>openForm({type:'edit'}),import:()=>openForm({type:'import'}),restore:()=>openForm({type:'restore'}),
@@ -591,18 +614,21 @@ const A={
   doctor:()=>openForm({type:'doctor'}),dn:b=>openForm({type:'doctor',n:+b.dataset.n}),
   setn:b=>{const p=clone(conf());put({...conf(),visit:addD(today(),+b.dataset.n)});close();toast('次の受診日を変えました',p)},
   goday:b=>{day=b.dataset.d===today()?null:b.dataset.d;render()},
-  del:()=>openForm({...form,sure:true,v:vals()}),del2:()=>{const id=form.id;close();remove(id);toast('削除しました')},
+  del:()=>openForm({...form,sure:true,v:vals()}),del2:()=>{const id=form.id,p=clone(S[id]);close();remove(id);toast('削除しました',p)},
   use:b=>{const m=S[b.dataset.id];tryUse(m.id,m.one||1,Date.now())},
   unuse:b=>{const m=clone(S[form.id]);m.uses=m.uses.filter(x=>x.id!==b.dataset.u);put(m);openForm({...form,v:vals()})},
   undo:()=>{if(undoDoc)[].concat(undoDoc).forEach(x=>put(x,true));render();$('toast').hidden=true},
   day:b=>{day=addD(day||today(),+b.dataset.n);if(day>=today())day=null;render()},
   all:b=>{const d=day||today(),p=[];for(const m of meds())if(m.mode==='daily'&&d>=m.base.date&&doses(m,d).some(x=>x[0]===b.dataset.k)){p.push(clone(m));put(setTick(m.id,b.dataset.k,true),true)}render();toast(`${SLOTS.find(x=>x[0]===b.dataset.k)[1]}のお薬を記録しました`,p)},
-  copy:()=>copy(letter(),'先生に伝える文'),backup:()=>copy(JSON.stringify(S),'データの控え'),
+  copy:()=>copy(letter(),'先生に伝える文'),backup:()=>openForm({type:'backup'}),later:()=>setBk({later:today()}),
+  bkSend:async()=>{try{await navigator.share({files:[bkFile()]})}catch(e){if(e.name!=='AbortError'){console.error(e);toast('ファイルを渡せませんでした。「文字でコピーする」を使ってください')}return}setBk({at:Date.now()});close();toast('控えを残しました')},
+  bkCopy:async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t)}catch{return openForm({type:'show',title:'データの控え',text:t})}setBk({at:Date.now()});close();toast('コピーしました。メモなどに貼り付けてください')},
   retry:()=>{for(const id of[...failed]){failed.delete(id);pump(id)}}};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tab){tab=b.dataset.tab;day=null;render();scrollTo(0,0)}
   else if(b.dataset.a&&(ready||b.dataset.a==='close'))A[b.dataset.a](b)});
 document.addEventListener('change',e=>{const x=e.target;if(x.dataset.tick){const id=x.id,p=clone(S[x.dataset.tick]);popId=x.checked?id:null;if(navigator.userActivation?.isActive)navigator.vibrate?.(8);put(setTick(x.dataset.tick,x.dataset.k,x.checked));const e=$(id);if(e&&!e.closest('details:not([open])'))e.focus({preventScroll:true});else toast(`${SLOTS.find(y=>y[0]===x.dataset.k)[1]}のお薬は、すべて飲みました`,p)}});
+document.addEventListener('change',async e=>{if(e.target.id==='bkFile'&&e.target.files[0]){const t=await e.target.files[0].text(),x=$('dlg').querySelector('textarea[name=text]');if(x&&form?.type==='restore')x.value=t}});
 $('q').addEventListener('input',()=>ready&&drawList());
 $('dlg').addEventListener('input',e=>{if(e.target.name==='amt')spread();when()});
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg')&&form?.type==='med')close()});
