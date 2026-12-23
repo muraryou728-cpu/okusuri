@@ -38,6 +38,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 button{font:inherit;font-size:15px;font-weight:600;min-height:46px;padding:9px 20px;border-radius:23px;border:1px solid var(--edge);background:transparent;color:var(--act);cursor:pointer}
 button.main{background:var(--act);color:var(--onact);border-color:var(--act)}
 button.soft{background:var(--soft);border-color:transparent}
+a.soft{display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;min-height:46px;padding:9px 20px;border-radius:23px;background:var(--soft);color:var(--act);text-decoration:none}
+a.soft:active{opacity:.75}
 button.bad{border-color:transparent;color:var(--red)}
 button.text{border-color:transparent;padding-inline:6px}
 button:active{opacity:.75}
@@ -448,6 +450,7 @@ help(){return`<h2 tabindex="-1" autofocus style="outline:0">はじめに</h2><p>
  ${phone&&!installed?`<div class="card" style="padding-block:16px"><h3>先にホーム画面へ追加してください</h3><p class="sub">追加する前に入力した内容は、引き継がれないことがあります。</p><ol>${/Line\//.test(navigator.userAgent)?`<li>LINEのメニューから「${ios?'Safari':'ほかのブラウザ'}で開く」を選ぶ</li>`:''}${ios?'<li>Safariの共有ボタン（四角から上向き矢印）を押す</li><li>「ホーム画面に追加」を選ぶ</li>':'<li>Chromeの右上のメニューを開く</li><li>「ホーム画面に追加」を選ぶ</li>'}<li>ホーム画面の「おくすり」から開き直す</li></ol></div>`:''}
  <div><h3>使い方</h3><ol><li>「お薬」で、薬の名前・飲み方・いまの残りを入れる</li><li>「受診」で、次の受診日を入れる</li><li>もらうお薬と数が出るので、先生に伝える</li><li>帰ったら「受診後の入力」で、受け取った数を足す</li></ol><p class="sub" style="margin-top:8px">決まって飲むお薬は、日がたつと自動で残りを減らします。ときどき実際の数を数えて「数え直す」で合わせると安心です。予定になかった日や、いつもより多く飲んだときは、「今日」の「予定になかったお薬を記録」で残せます。</p></div>
  <div><h3>大切なこと</h3><p>飲み方や量は、必ず先生・薬剤師の指示に従ってください。このアプリの数字は目安で、飲んでよいかどうかは判断しません。</p><p style="margin-top:8px">入力した内容は、このスマホの中だけに保存され、ほかの人には送られません。機種変更や故障に備えて、ときどき「お薬」の「控えをコピー」で、メモなどに残してください。</p></div>
+ <div><h3>ご要望・ご感想</h3><p>使いにくいところや、ほしい機能を教えてください。Googleフォームが開きます。送られるのは、フォームに書いた内容だけです。</p><a class="soft" style="margin-top:12px" href="${FORM}" target="_blank" rel="noopener noreferrer">要望を送る</a><p class="sub" style="margin-top:8px">体調やお薬のご相談は、先生・薬剤師にお願いします。</p></div>
  <div class="foot"><button type="button" class="main" data-a="seen">わかりました</button></div>`},
 visit(){const c=conf();return`<h2 tabindex="-1" autofocus style="outline:0">次の受診日</h2><label>受診日<input type="date" name="visit" required min="${today()}" value="${c.visit}"></label><div class="chips" style="margin-top:-10px">${WK.map(w=>`<button type="button" data-a="wk" data-n="${w*7}">${w}週間後</button>`).join('')}</div><div class="row"><div><h3>予備の日数</h3><p class="sub">受診が延びたときのための余裕</p></div>${stepper('buffer',c.buffer,'予備の日数')}</div><p class="sub">今日から受診日の前日までの分を計算します。当日の分も持っておきたいときは、予備を1日にしてください。</p>${ok('決める')}`},
 bulk(){const r=range(),t=today(),L=meds().map(m=>({m,c:calc(m,r&&r.days>0?r.days:28,t)})).sort((a,b)=>b.c.short-a.c.short);
@@ -570,6 +573,7 @@ function letter(){
   const A=X.filter(x=>x.c.known&&x.c.short>0),B=X.filter(x=>x.c.known&&!x.c.short),C=X.filter(x=>!x.c.known);
   return[`次の受診 ${jd(conf().visit)}まで（${r.days}日分${conf().buffer?`、予備${conf().buffer}日を含む`:''}）`,'','【足りない薬】',...(A.length?A.map(x=>`${l(x)}あと${x.c.short}${x.m.unit}（残り${x.c.have}／必要${x.c.need}${x.m.mode==='prn'?'の見込み':''}）${exl(x)}`):['なし']),...(B.length?['','【足りる薬】',...B.map(x=>`${l(x)}${x.c.over}${x.m.unit}余る${exl(x)}`)]:[]),...(C.length?['','【そのほかの残り】',...C.map(x=>`${l(x)}残り${x.c.have}${x.m.unit}`)]:[])].join('\n')}
 function setTick(id,k,v){const m=clone(S[id]),d=day||today(),t=today();m.log=m.log||{};for(const x of Object.keys(m.log))if(x<m.base.date&&x<addD(t,-60))delete m.log[x];m.log[d]={...(m.log[d]||{}),[k]:v};return m}
+const FORM='https://docs.google.com/forms/d/e/1FAIpQLSdqKgPqnq2yllKJvnJ8bhVwJubDS1DKM2ccTP9L80VgHrZyGQ/viewform';
 const A={
   help:()=>openForm({type:'help'}),seen:()=>{try{localStorage.setItem('okusuri-seen','1')}catch{}close()},
   visit:()=>openForm({type:'visit'}),add:()=>openForm({type:'edit'}),import:()=>openForm({type:'import'}),restore:()=>openForm({type:'restore'}),
