@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>おくすり残数帳</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d4fc4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="おくすり">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1524);--ink:light-dark(#14203a,#eef2fb);--sub:light-dark(#53607c,#a9b4cc);--line:light-dark(#cfd7e8,#2f3a55);--field:light-dark(#1d4fc4,#1a3f9c);--act:light-dark(#1d4fc4,#8fb1ff);--soft:light-dark(#e8eefc,#1b2643);--red:light-dark(#c62a14,#ff8d78);--redbg:light-dark(#ffebe6,#3b1a18);--onact:light-dark(#fff,#0f1524)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;padding-bottom:96px}
+.in{max-width:760px;margin:0 auto;padding-inline:18px}
+header{background:var(--field);color:#fff;padding-block:calc(22px + env(safe-area-inset-top,0px)) 24px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.top h1{margin:0}
+ol{margin:0;padding-left:1.4em}ol li{border:0!important;padding:4px 0}
+h1{font-size:16px;margin:0 0 14px;font-weight:700}
+h2{font-size:20px;line-height:1.3;margin:30px 0 8px}
+h3{font-size:17px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+p{margin:0}
+.visit{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between}
+.visit p{font-size:15px}
+.visit strong{display:block;font-size:clamp(32px,9vw,46px);line-height:1.15}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:8px;border:1.5px solid var(--act);background:transparent;color:var(--act);cursor:pointer}
+button.main{background:var(--act);color:var(--onact)}
+header button{border-color:#fff;color:#fff}
+header button.main{background:#fff;color:#1a3f9c}
+button.bad{border-color:var(--red);color:var(--red)}
+button.text{border-color:transparent;padding-inline:8px;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+header :focus-visible{outline-color:#fff}
+.sub{color:var(--sub);font-size:14px}
+ul{list-style:none;margin:0;padding:0}
+li{border-top:1px solid var(--line);padding:14px 0}
+li:last-child{border-bottom:1px solid var(--line)}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.row>:first-child{flex:1}
+.num{font-size:26px;font-weight:700;line-height:1.2;white-space:nowrap;text-align:right}
+.num small{font-size:14px}
+.short{background:var(--redbg);border:0!important;border-radius:10px;padding:16px;margin-bottom:10px}
+.short .num{color:var(--red);font-size:36px}
+.bar{height:10px;border-radius:5px;background:light-dark(#f5bdb2,#74322a);margin:10px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--act)}
+.warn{color:var(--red);font-weight:700;font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:2}
+nav div{display:grid;grid-template-columns:repeat(3,1fr);max-width:760px;margin:auto}
+nav button{border:0;border-radius:0;min-height:60px;color:var(--sub);border-top:4px solid transparent}
+nav [aria-current=page]{color:var(--act);border-top-color:var(--act)}
+.day{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+.day strong{font-size:22px}
+.tick{display:flex;gap:14px;align-items:center;cursor:pointer;min-height:44px}
+.tick input{flex:none;width:28px;height:28px;accent-color:var(--act);margin:0}
+.tick span{flex:1}
+.tick b{white-space:nowrap}
+.empty{text-align:center;padding:34px 0}
+.empty svg{width:min(210px,55vw);height:auto}
+.empty p{max-width:26em;margin:12px auto}
+.empty .acts{justify-content:center}
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);overflow-y:auto}
+dialog::backdrop{background:#0009}
+form{padding:20px;display:grid;gap:16px}
+form h2{margin:0}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+label .sub{font-weight:400}
+input:not([type=checkbox],[type=radio]),select,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;padding:8px 10px;border:1.5px solid light-dark(#8492b0,#6c7b9e);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:150px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:12px}
+legend{font-weight:700;font-size:15px;padding:0;margin-bottom:6px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pick label{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer}
+.pick label:has(:checked){border-color:var(--act);background:var(--soft)}
+.pick input{width:20px;height:20px;flex:none;accent-color:var(--act)}
+.dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow label{justify-items:center}.dow input{width:24px;height:24px}
+#toast{position:fixed;left:12px;right:12px;bottom:78px;max-width:560px;margin:auto;background:#14203a;color:#fff;border-radius:10px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;z-index:3}
+#toast button{color:#fff;border-color:transparent;text-decoration:underline}
+#note{background:var(--soft);font-size:14px}
+#note .in{padding-block:10px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+</style>
+</head>
+<body>
+<header><div class="in"><div class="top"><h1>おくすり残数帳</h1><button class="text" data-a="help">使い方</button></div><div class="visit" id="visit"></div></div></header>
+<div id="note" hidden><div class="in"><span id="noteText"></span><button id="retry" data-a="retry" hidden>もう一度保存</button></div></div>
+<main class="in">
+  <p id="loading" class="empty">読み込んでいます…</p>
+  <section id="v-visit" hidden></section>
+  <section id="v-today" hidden></section>
+  <section id="v-meds" hidden>
+    <h2>お薬の一覧</h2>
+    <div class="acts"><button class="main" data-a="add">薬を追加</button><button data-a="import">表をまとめて貼り付け</button></div>
+    <label style="margin:18px 0">薬の名前でさがす<input id="q" type="search" autocomplete="off"></label>
+    <div id="list"></div>
+    <h2>データの控え</h2>
+    <p class="sub">機種変更や、もしものときのために、全データを文字にしてコピーできます。</p>
+    <div class="acts"><button data-a="backup">控えをコピー</button><button data-a="restore">控えから戻す</button></div>
+  </section>
+</main>
+<nav aria-label="画面の切り替え"><div><button data-tab="visit">受診</button><button data-tab="today">今日</button><button data-tab="meds">お薬</button></div></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+/* ---------- 日付 ---------- */
+const $=i=>document.getElementById(i), pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const today=()=>iso(new Date());
+const W='日月火水木金土';
+const jd=s=>{const d=parse(s);return`${d.getMonth()+1}月${d.getDate()}日（${W[d.getDay()]}）`};
+const jt=ms=>{const d=new Date(ms);return`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${pad(d.getMinutes())}`};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const r2=n=>Math.round(n*100)/100;
+const num=v=>{const n=parseFloat(String(v??'').normalize('NFKC').replace(/,/g,''));return isFinite(n)?n:null};
+const SLOTS=[['wake','起床時'],['am','朝'],['noon','昼'],['pm','夕'],['bed','寝る前'],['any','時間指定なし']];
+
+/* ---------- 計算（画面に依存しない） ----------
+ 薬: {id,name,unit,mode:'daily'|'prn'|'none',dose:{枠:量},freq:'every'|'dow'|'cycle',dow:[],on,off,start,end,meal,memo,
+      one,maxDay,gap,week, base:{n,date,at}, log:{日付:{枠:true|false}}, uses:[{id,at,n}], since}
+ base.n は「base.date の一日が始まる時点」の数（daily）。過ぎた日は、falseの印がなければ飲んだとみなす。 */
+function active(m,d){
+  if(m.end&&d>m.end)return false;
+  if(m.freq==='dow')return(m.dow||[]).includes(parse(d).getDay());
+  if(m.freq==='cycle'&&m.start&&m.on>0){const L=m.on+(m.off||0),x=diff(m.start,d);return x>=0&&x%L<m.on}
+  return true}
+function doses(m,d){return m.mode==='daily'&&active(m,d)?SLOTS.filter(([k])=>m.dose?.[k]>0).map(([k])=>[k,m.dose[k]]):[]}
+const sumD=(m,d)=>doses(m,d).reduce((a,x)=>a+x[1],0);
+function taken(m,d,k,t){const v=m.log?.[d]?.[k];return v===undefined?d<t:v}
+const tookToday=(m,t)=>doses(m,t).reduce((a,[k,n])=>a+(taken(m,t,k,t)?n:0),0);
+function stock(m,t){
+  let s=m.base.n;
+  if(m.mode==='daily'){for(let d=m.base.date;d<=t;d=addD(d,1))for(const[k,n]of doses(m,d))if(taken(m,d,k,t))s-=n}
+  else for(const u of m.uses||[])if(u.at>=m.base.at)s-=u.n;
+  return r2(s)}
+function pace(m,t){
+  const from=[m.since||t,addD(t,-28)].sort()[1],days=diff(from,t),a=parse(from).getTime(),b=parse(t).getTime();
+  const real=days>=7?(m.uses||[]).filter(u=>u.at>=a&&u.at<b).reduce((x,u)=>x+u.n,0)/days:null;
+  const est=m.week!=null?m.week/7:null;
+  if(real==null&&est==null)return null;
+  return(real??-1)>(est??-1)?{per:real,by:`直近${days}日の実績`}:{per:est,by:'入力した目安'}}
+function calc(m,days,t){
+  const raw=stock(m,t),have=Math.max(0,raw),o={raw,have,need:0,short:0,over:have,known:true};
+  if(m.mode==='daily'){
+    if(days>0){o.need=sumD(m,t)-tookToday(m,t);for(let i=1;i<days;i++)o.need+=sumD(m,addD(t,i))}
+    let left=have,last=null,d=t;
+    for(let i=0;i<400;i++,d=addD(d,1)){left-=i?sumD(m,d):sumD(m,t)-tookToday(m,t);if(left<-1e-9)break;last=d}
+    o.until=last;o.far=left>=-1e-9;
+  }else if(m.mode==='prn'){
+    const p=pace(m,t);
+    if(p){o.need=Math.ceil(r2(p.per*days));o.by=p.by;o.per=p.per}else o.known=false;
+    if(m.maxDay)o.max=r2(m.maxDay*days);
+  }else o.known=false;
+  o.need=r2(o.need);o.short=r2(Math.max(0,o.need-have));o.over=r2(Math.max(0,have-o.need));return o}
+/* いま手元にある数 → base */
+function rebase(m,phys,t){m.base={n:r2(phys+(m.mode==='daily'?tookToday(m,t):0)),date:t,at:Date.now()}}
+
+/* ---------- 保存 ---------- */
+let S={},ready=false,store=null,tab='visit',day=null,form=null,undoDoc=null,toastT,lastDay=today();
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const phone=/iPhone|iPad|Android/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1),ios=phone&&!/Android/.test(navigator.userAgent);
+const KEY='okusuri-v1',dirty={},busy={},failed=new Set();
+const clone=x=>JSON.parse(JSON.stringify(x));
+const meds=()=>Object.values(S).filter(d=>d.kind==='med').sort((a,b)=>(a.order||0)-(b.order||0));
+const conf=()=>S.settings||{kind:'settings',id:'settings',visit:'',buffer:0};
+const lsStore={
+  load(){try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch{S={}}},
+  async set(){localStorage.setItem(KEY,JSON.stringify(S))},async del(){localStorage.setItem(KEY,JSON.stringify(S))}};
+function put(doc,quiet){doc=clone(doc);S[doc.id]=doc;dirty[doc.id]={v:doc};pump(doc.id);if(!quiet)render()}
+function remove(id){delete S[id];dirty[id]={v:null};pump(id);render()}
+async function pump(id){
+  if(busy[id]||!dirty[id])return;const job=dirty[id];delete dirty[id];busy[id]=job;
+  try{job.v?await store.set(id,job.v):await store.del(id);failed.delete(id)}
+  catch(e){console.error(e);failed.add(id);if(!dirty[id])dirty[id]=job}
+  delete busy[id];
+  $('retry').hidden=!failed.size;
+  if(failed.size)note('保存できていない変更があります。スマホの空き容量を確認してください。');else{if(store.note)note(store.note);else $('note').hidden=true;if(dirty[id])pump(id)}}
+function note(t){$('noteText').textContent=t;$('note').hidden=false}
+async function boot(){
+  const c=window.claude;let db=null,uid=null;
+  if(c?.use){
+    const slow=setTimeout(()=>{$('loading').textContent='読み込みに時間がかかっています。もう少しお待ちください。'},10000);
+    try{const[d,u]=await Promise.all([c.use('db'),c.use('user')]);db=d;uid=u&&await u.id()}catch(e){console.error(e)}
+    clearTimeout(slow)}
+  if(db&&uid){
+    const col='data/users/'+uid;
+    store={set:(id,v)=>db.doc(col+'/'+id).set(v),del:id=>db.doc(col+'/'+id).delete()};
+    const fail=e=>{console.error(e);if(!ready)$('loading').textContent='データを読み込めませんでした。通信を確認して、開き直してください。';else note('最新のデータを受け取れていません。開き直してください。')};
+    try{db.collection(col).onSnapshot(s=>{
+      if(!ready&&s.metadata?.fromCache)return;
+      const n={};s.docs.forEach(d=>n[d.id]=clone(d.data()));
+      for(const id of new Set([...Object.keys(busy),...Object.keys(dirty)])){if(S[id])n[id]=S[id];else delete n[id]}
+      S=n;start()},fail)}catch(e){fail(e)}
+  }else{
+    store=lsStore;lsStore.load();
+    if(phone&&!installed){store.note='入力を始める前に、ホーム画面に追加してください。追加のしかたは「使い方」にあります。';note(store.note)}
+    navigator.storage?.persist?.().catch(()=>{});
+    start();if(!localStorage.getItem('okusuri-seen')&&!meds().length)openForm({type:'help'})}}
+function start(){const first=!ready;ready=true;$('loading').hidden=true;render();if(first&&form)openForm(form)}
+
+/* ---------- 画面 ---------- */
+const u=m=>esc(m.unit||'錠');
+const per=m=>{
+  if(m.mode==='daily'){const a=SLOTS.filter(([k])=>m.dose?.[k]>0);
+    const f=m.freq==='dow'?(m.dow||[]).map(i=>W[i]).join('・')+'曜':m.freq==='cycle'?`${m.on}日飲んで${m.off||0}日休む`:'毎日';
+    return`${f}　${a.map(([k,l])=>`${l}${m.dose[k]}`).join('・')||'量が未入力'}${u(m)}${m.meal?'　'+esc(m.meal):''}${m.end?'　'+jd(m.end)+'まで':''}`}
+  if(m.mode==='prn')return'必要なとき'+(m.one?`　1回${m.one}${u(m)}`:'');
+  return'残数だけ管理'};
+function range(){const c=conf(),t=today();if(!c.visit)return null;return{t,to:diff(t,c.visit),days:diff(t,c.visit)+(c.buffer||0),c}}
+function render(){
+  if(!ready)return;
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  for(const k of['visit','today','meds'])$('v-'+k).hidden=k!==tab;
+  const r=range();
+  $('visit').innerHTML=!r?`<p>次の受診日を入れると、必要な量を計算します</p><button class="main" data-a="visit">受診日を入れる</button>`
+   :`<p>次の受診　${jd(r.c.visit)}<strong>${r.to>0?`あと${r.to}日`:r.to===0?'今日が受診日':'受診日を過ぎています'}</strong>${r.to>0&&r.c.buffer?`予備${r.c.buffer}日を足して${r.days}日分で計算`:r.to<=0?'次の受診日に変えると必要な量が出ます':''}</p><button ${r.to<=0?'class="main"':''} data-a="visit">受診日を変える</button>`;
+  drawVisit(r);drawToday();drawList()}
+const emptyV=()=>`<div class="empty"><svg viewBox="0 0 200 210" aria-hidden="true"><path d="M34 34 46 14H154L166 34V200H34Z" fill="#fff" stroke="#1d4fc4" stroke-width="4"/><path d="M34 34H166" stroke="#1d4fc4" stroke-width="4"/><path d="M36 36H164V74H36Z" fill="#1d4fc4"/><text x="100" y="63" text-anchor="middle" font-size="23" font-weight="700" fill="#fff" font-family="sans-serif">おくすり</text><path d="M54 98H146M54 118H146M54 138H112" stroke="#b9c8ee" stroke-width="5"/><g transform="rotate(-24 128 166)"><rect x="96" y="152" width="64" height="28" rx="14" fill="#fff" stroke="#14203a" stroke-width="3"/><path d="M128 152H146A14 14 0 0 1 146 180H128Z" fill="#c62a14" stroke="#14203a" stroke-width="3"/></g></svg><p>まず、いま手元にある薬を登録します。Excelの表があれば、まとめて貼り付けられます。</p><div class="acts"><button class="main" data-a="import">表をまとめて貼り付け</button><button data-a="add">1つずつ追加</button></div></div>`;
+function drawVisit(r){
+  const L=meds(),el=$('v-visit');if(!L.length)return el.innerHTML=emptyV();
+  if(!r||r.days<=0)return el.innerHTML=`<div class="empty"><p>${r?'次の受診日が決まったら、上のボタンで変えてください。':'上のボタンから、次の受診日を入れてください。'}</p></div>`;
+  const X=L.map(m=>({m,c:calc(m,r.days,r.t)})),A=X.filter(x=>x.c.known&&x.c.short>0),B=X.filter(x=>x.c.known&&!x.c.short),C=X.filter(x=>x.m.mode==='prn'&&!x.c.known),D=X.filter(x=>x.m.mode==='none');
+  const why=({m,c})=>m.mode==='prn'?`${esc(c.by)}：1週間に約${Math.round(c.per*70)/10}${u(m)}${c.max?`／上限まで使うと${c.max}${u(m)}`:''}`:c.far?'1年以上足ります':c.until?`${jd(c.until)}の分まで足ります`:'今日の分から足りません';
+  const neg=c=>c.raw<0?'<p class="warn">計算上の残数がマイナスです。数え直してください</p>':'';
+  el.innerHTML=`<h2>${A.length?`もらう薬は${A.length}種類`:'足りない薬はありません'}</h2><ul>${A.map(x=>`<li class="short"><div class="row"><h3>${esc(x.m.name)}</h3><div class="num"><small>あと</small>${x.c.short}<small>${u(x.m)}</small></div></div><div class="bar"><i style="width:${x.c.have/x.c.need*100}%"></i></div><p>残り${x.c.have}${u(x.m)}／必要${x.c.need}${u(x.m)}</p><p class="sub">${why(x)}</p>${neg(x.c)}</li>`).join('')}</ul>
+  <div class="acts"><button class="main" data-a="copy">先生に伝える文をコピー</button></div><p class="sub" style="margin-top:10px">数は目安です。飲み方や量は、先生・薬剤師の指示に従ってください。</p>
+  ${C.length?`<h2>使う目安が決まっていない薬</h2><p class="sub">1週間の目安を入れるか、使った記録が7日分たまると計算します。</p><ul>${C.map(x=>`<li class="row"><div><h3>${esc(x.m.name)}</h3><p class="sub">残り${x.c.have}${u(x.m)}${x.c.max?`／上限まで使うと${x.c.max}${u(x.m)}`:''}</p></div><button data-a="edit" data-id="${x.m.id}">目安を入れる</button></li>`).join('')}</ul>`:''}
+  ${B.length?`<h2>足りる薬</h2><ul>${B.map(x=>`<li class="row"><div><h3>${esc(x.m.name)}</h3><p class="sub">残り${x.c.have}／必要${x.c.need}　${why(x)}</p>${neg(x.c)}</div><div class="num"><small>余り</small>${x.c.over}<small>${u(x.m)}</small></div></li>`).join('')}</ul>`:''}
+  ${D.length?`<h2>残数だけ管理している薬</h2><p class="sub">必要量には入っていません。飲み方を決めると計算に加わります。</p><ul>${D.map(x=>`<li class="row"><div><h3>${esc(x.m.name)}</h3><p class="sub">残り${x.c.have}${u(x.m)}</p></div><button data-a="edit" data-id="${x.m.id}">飲み方を決める</button></li>`).join('')}</ul>`:''}`}
+function drawToday(){
+  const L=meds(),el=$('v-today'),t=today(),d=day||t;if(!L.length)return el.innerHTML=emptyV();
+  const DL=L.filter(m=>m.mode==='daily'&&d>=m.base.date),P=L.filter(m=>m.mode==='prn');
+  const first=L.filter(m=>m.mode==='daily').map(m=>m.base.date).sort()[0]||t;
+  const groups=SLOTS.map(([k,l])=>[k,l,DL.map(m=>[m,doses(m,d).find(x=>x[0]===k)]).filter(x=>x[1])]).filter(g=>g[2].length);
+  el.innerHTML=`<div class="day"><button data-a="day" data-n="-1" ${d<=first?'disabled style="visibility:hidden"':''}>前の日</button><strong>${d===t?'今日':jd(d)}</strong><button data-a="day" data-n="1" ${d>=t?'disabled style="visibility:hidden"':''}>次の日</button></div>
+  <p class="sub" style="margin-top:8px">${d===t?'飲んだらチェック。付け忘れても、翌日には飲んだものとして残数を減らします。':'飲まなかった薬は、チェックを外すと残数が戻ります。'}</p>
+  ${groups.map(([k,l,a])=>{const all=a.every(([m])=>taken(m,d,k,t));return`<h2 class="row"><span>${l}</span>${all||a.length<2?'':`<button data-a="all" data-k="${k}">すべて飲んだ</button>`}</h2><ul>${a.map(([m,x])=>`<li><label class="tick"><input type="checkbox" id="t-${m.id}-${k}" data-tick="${m.id}" data-k="${k}" ${taken(m,d,k,t)?'checked':''}><span>${esc(m.name)}${m.meal?`<br><span class="sub">${esc(m.meal)}</span>`:''}</span><b>${x[1]}${u(m)}</b></label></li>`).join('')}</ul>`}).join('')||'<p class="empty">この日に決まって飲む薬はありません。</p>'}
+  ${d===t?`<h2>必要なときに飲む薬</h2>${P.length?`<ul>${P.map(m=>{const us=(m.uses||[]).filter(x=>iso(new Date(x.at))===t),last=(m.uses||[]).reduce((a,x)=>Math.max(a,x.at),0);
+   return`<li><div class="row"><div><h3>${esc(m.name)}</h3><p class="sub">${last?`前回 ${jt(last)}`:'記録はまだありません'}${us.length?`　今日${us.length}回・${r2(us.reduce((a,x)=>a+x.n,0))}${u(m)}`:''}　残り${Math.max(0,stock(m,t))}${u(m)}</p></div><button class="main" data-a="use" data-id="${m.id}">${m.one||1}${u(m)}使った</button></div><button class="text" data-a="uses" data-id="${m.id}">時刻や量を変える・記録を見る</button></li>`}).join('')}</ul>`:'<p class="sub">「お薬」画面で薬の飲み方を「必要なとき」にすると、ここで記録できます。</p>'}`:''}`}
+function drawList(){
+  const q=$('q').value.normalize('NFKC').toLowerCase().trim(),t=today(),L=meds().filter(m=>m.name.normalize('NFKC').toLowerCase().includes(q));
+  $('list').innerHTML=L.length?`<ul>${L.map(m=>`<li><div class="row"><div><h3>${esc(m.name)}</h3><p class="sub">${per(m)}</p>${m.memo?`<p class="sub">${esc(m.memo)}</p>`:''}</div><div class="num"><small>残り</small>${Math.max(0,stock(m,t))}<small>${u(m)}</small></div></div><div class="acts"><button data-a="recv" data-id="${m.id}">受け取った</button><button data-a="count" data-id="${m.id}">数え直す</button><button data-a="edit" data-id="${m.id}">編集</button></div></li>`).join('')}</ul>`:`<p class="sub">${q?'見つかりませんでした。':'まだ薬が登録されていません。'}</p>`}
+
+/* ---------- 入力画面 ---------- */
+const F={
+help(){return`<h2 tabindex="-1" autofocus style="outline:0">はじめに</h2><p>次の受診日までに薬がいくつ必要かを計算して、もらう数を先生に伝えるためのメモ帳です。</p>
+ ${phone&&!installed?`<div><h3>先にホーム画面へ追加</h3><p class="sub">入力はそのあとで。追加する前に入れた内容は、ホーム画面のアプリに引き継がれないことがあります。</p><ol>${/Line\//.test(navigator.userAgent)?`<li>LINEのメニューから「${ios?'Safari':'ほかのブラウザ'}で開く」を選ぶ</li>`:''}${ios?'<li>Safariの共有ボタン（四角から上向き矢印）を押す</li><li>「ホーム画面に追加」を選ぶ</li>':'<li>Chromeの右上のメニューを開く</li><li>「ホーム画面に追加」を選ぶ</li>'}<li>ホーム画面の「おくすり」から開き直す</li></ol></div>`:''}
+ <div><h3>使い方</h3><ol><li>「お薬」で、薬の名前・飲み方・いまの残りを入れる</li><li>上のボタンで、次の受診日を入れる</li><li>「受診」に、もらう薬と数が出る</li></ol><p class="sub">決まって飲む薬は、日がたつと自動で残りを減らします。飲まなかった日は「今日」で前の日に戻り、チェックを外してください。ときどき実際の数を数えて「数え直す」で合わせると安心です。</p></div>
+ <div><h3>大切なこと</h3><p>飲み方や量は、必ず先生・薬剤師の指示に従ってください。このアプリの数字は目安で、飲んでよいかどうかは判断しません。</p><p style="margin-top:8px">入力した内容は、このスマホの中だけに保存されます。ほかの人には送られません。機種変更や故障に備えて、ときどき「お薬」の「控えをコピー」で、メモなどに残してください。</p></div>
+ <button type="button" class="main" data-a="seen">わかりました</button>`},
+visit(){const c=conf();return`<h2>次の受診日</h2><label>受診日<input type="date" name="visit" required min="${today()}" value="${c.visit}"></label><div class="acts" style="margin:0">${[2,3,4,6,8].map(w=>`<button type="button" data-a="wk" data-n="${w*7}">${w}週間後</button>`).join('')}</div><label>予備の日数<span class="sub">受診が延びたときのために、多めに持っておく日数</span><input type="number" inputmode="numeric" name="buffer" min="0" max="60" value="${c.buffer||0}"></label><p class="sub">今日から受診日の前日までの分を計算します。受診日当日の分も持っておきたいときは、予備を1日にしてください。</p><p class="warn" id="err" role="alert"></p>${ok('決める')}`},
+edit(f){const m=S[f.id]||{mode:'daily',unit:'錠',freq:'every',dose:{}},t=today();
+ return`<h2>${f.id?'薬を編集':'薬を追加'}</h2><div class="g2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><label>薬の名前<input name="name" required maxlength="60" value="${esc(m.name)}" autocomplete="off"></label><label>単位<select name="unit">${[...new Set(['錠','カプセル','包','枚','本','個','mL','回分',m.unit])].map(x=>`<option ${x===m.unit?'selected':''}>${esc(x)}</option>`).join('')}</select></label></div>
+ <label>いま手元にある数<input name="stock" inputmode="decimal" required value="${m.base?Math.max(0,stock(m,t)):''}"></label>
+ <fieldset class="pick"><legend>飲み方</legend>${[['daily','決まった量を飲む'],['prn','必要なときに飲む（痛み・吐き気など）'],['none','残数だけ管理（休薬中・未定など）']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${m.mode===k?'checked':''}>${l}</label>`).join('')}</fieldset>
+ <fieldset data-when="mode=daily"><legend>1回に飲む量</legend><div class="g3">${SLOTS.map(([k,l])=>`<label>${l}<input name="d_${k}" inputmode="decimal" value="${m.dose?.[k]||''}" placeholder="0"></label>`).join('')}</div>
+ <label>食事との関係<select name="meal">${['','食前','食直前','食直後','食後','食間'].map(x=>`<option value="${x}" ${x===(m.meal||'')?'selected':''}>${x||'指定なし'}</option>`).join('')}</select></label>
+ <label>飲む日<select name="freq">${[['every','毎日'],['dow','決まった曜日'],['cycle','飲む期間と休む期間をくり返す']].map(([k,l])=>`<option value="${k}" ${k===m.freq?'selected':''}>${l}</option>`).join('')}</select></label>
+ <div class="dow" data-when="freq=dow">${[...W].map((w,i)=>`<label>${w}<input type="checkbox" name="w${i}" ${(m.dow||[]).includes(i)?'checked':''}></label>`).join('')}</div>
+ <div data-when="freq=cycle" style="display:grid;gap:12px"><div class="g2"><label>飲む日数<input name="on" inputmode="numeric" value="${m.on||''}" placeholder="14"></label><label>休む日数<input name="off" inputmode="numeric" value="${m.off??''}" placeholder="7"></label></div><label>飲み始めた日<input type="date" name="start" value="${m.start||t}"></label></div>
+ <label>いつまで飲むか（決まっていれば）<input type="date" name="end" value="${m.end||''}"></label></fieldset>
+ <fieldset data-when="mode=prn"><label>1週間に使う目安<span class="sub">だいたいで大丈夫です。記録がたまったら、目安と実績の多いほうで計算します。</span><input name="week" inputmode="decimal" value="${m.week??''}"></label><div class="g3"><label>1回の量<input name="one" inputmode="decimal" value="${m.one||''}" placeholder="1"></label><label>1日の上限<input name="maxDay" inputmode="decimal" value="${m.maxDay||''}"></label><label>間隔（時間）<input name="gap" inputmode="decimal" value="${m.gap||''}"></label></div><p class="sub">上限と間隔は、薬袋や薬剤師の説明どおりに入れてください。超えそうなときに知らせます。</p></fieldset>
+ <label>メモ<input name="memo" maxlength="120" value="${esc(m.memo)}" placeholder="例：体調が悪い日は先生の指示で増やす"></label><p class="warn" id="err" role="alert"></p>${ok('保存')}${f.id?`<button type="button" class="bad" data-a="${f.sure?'del2':'del'}">${f.sure?'本当に削除する（記録も消えます）':'この薬を削除'}</button>`:''}`},
+recv(f){const m=S[f.id];return`<h2>${esc(m.name)}</h2><p>いまの残り ${Math.max(0,stock(m,today()))}${u(m)}</p><label>受け取った数<input name="n" inputmode="decimal" required></label><p class="warn" id="err" role="alert"></p>${ok('残数に足す')}`},
+count(f){const m=S[f.id];return`<h2>${esc(m.name)}</h2><p>計算上の残り ${stock(m,today())}${u(m)}</p><label>いま実際にある数<input name="n" inputmode="decimal" required></label>${m.mode==='daily'?'<p class="sub">今日もう飲んだ分は、先に「今日」画面でチェックしておくと正確です。</p>':''}<p class="warn" id="err" role="alert"></p>${ok('この数に直す')}`},
+uses(f){const m=S[f.id];return`<h2>${esc(m.name)}</h2><div class="g2"><label>使った量<input name="n" inputmode="decimal" required value="${m.one||1}"></label><label>時刻<span class="sub">空欄なら今</span><input type="datetime-local" name="at"></label></div><p class="warn" id="err" role="alert"></p>${ok('記録する')}<div><h3>これまでの記録</h3><ul>${(m.uses||[]).slice().sort((a,b)=>b.at-a.at).slice(0,40).map(x=>`<li class="row"><span>${jt(x.at)}　${x.n}${u(m)}</span><button type="button" class="text" data-a="unuse" data-u="${x.id}">消す</button></li>`).join('')||'<li>まだありません</li>'}</ul></div>`},
+check(f){return`<h2>記録の前に確認</h2>${f.why.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}<p>まだ飲んでいなければ、薬剤師か先生に確認してください。すでに飲んだ場合は、残数を合わせるため記録してください。</p>${ok('もう飲んだので記録する')}`},
+import(f){return`<h2>表をまとめて貼り付け</h2><p class="sub">Excelで「薬剤名・1日量・現在残薬」を見出しごと選んでコピーし、ここに貼り付けます。「薬の名前,1日量,残数」とカンマで区切った文字でも大丈夫です。1日量が空の薬は、残数だけ取り込みます。</p><label>表の内容<textarea name="text" required></textarea></label><label>残りを数えた日<span class="sub">その日から今日までに飲んだ分は、自動で引きます。</span><input type="date" name="date" required max="${today()}" value="${today()}"></label><div id="pv"></div><p class="warn" id="err" role="alert"></p>${ok('取り込む')}`},
+restore(){return`<h2>控えから戻す</h2><p>控えにある薬と受診日で、同じ薬のいまのデータを上書きします。</p><label>控えの文字<textarea name="text" required></textarea></label><p class="warn" id="err" role="alert"></p>${ok('戻す')}`},
+show(f){return`<h2>${esc(f.title)}</h2><p>自動でコピーできませんでした。下の文字を長押ししてコピーしてください。</p><textarea readonly name="text">${esc(f.text)}</textarea><button type="button" data-a="close">閉じる</button>`}};
+const ok=t=>`<div class="g2"><button type="button" data-a="close">やめる</button><button class="main">${t}</button></div>`;
+function vals(){const o={},f=$('dlg').querySelector('form');if(f)for(const e of f.elements)if(e.name&&!(e.type==='radio'&&!e.checked))o[e.name]=e.type==='checkbox'?e.checked:e.value;return o}
+function openForm(f){
+  if(f.id&&!S[f.id]){form=null;return}
+  form=f;$('dlg').innerHTML=`<form novalidate>${F[f.type](f)}</form>`;
+  const el=$('dlg').querySelector('form');
+  el.querySelectorAll('[name]').forEach(e=>{e.id='f-'+e.name+(e.type==='radio'?'-'+e.value:'')});
+  if(f.v)for(const e of el.elements)if(e.name in f.v){if(e.type==='radio')e.checked=e.value===f.v[e.name];else if(e.type==='checkbox')e.checked=f.v[e.name];else e.value=f.v[e.name]}
+  when();if(!$('dlg').open)$('dlg').showModal()}
+function when(){const v=vals();$('dlg').querySelectorAll('[data-when]').forEach(e=>{const[k,x]=e.dataset.when.split('=');e.hidden=v[k]!==x});
+  if(form?.type==='import'){const p=parseTable(v.text||'');$('pv').innerHTML=p.rows.length?`<p><b>${p.rows.length}種類を読み取りました</b></p><div style="max-height:220px;overflow:auto"><ul>${p.rows.map(r=>`<li class="row"><span>${esc(r.name)}</span><span class="sub">${r.day?`1日${r.day}　`:''}残り${r.stock}${esc(r.unit)}</span></li>`).join('')}</ul></div>${p.bad.length?`<p class="warn">残数を読めず、取り込まない行：${esc(p.bad.join('、'))}</p>`:''}`:''}}
+function close(){form=null;$('dlg').close()}
+const bad=t=>{const e=$('err');if(e){e.textContent=t;e.scrollIntoView({block:'nearest'})}return false};
+const unitOf=n=>/テープ|パップ|パッチ/.test(n)?'枚':/湯|散|顆粒/.test(n)?'包':/クリーム|軟膏|ローション|うがい|液|ゲル/.test(n)?'本':/カプセル/.test(n)?'カプセル':'錠';
+function parseTable(text){
+  let ci=[0,1,2];const rows=[],badR=[];
+  for(const line of text.split(/\r?\n/)){
+    if(!line.trim())continue;
+    const c=(line.includes('\t')?line.split('\t'):line.split(/[,，、]/)).map(x=>x.trim());
+    const h=c.findIndex(x=>/残薬|残数|残り|現在/.test(x));
+    if(h>=0&&num(c[h])==null){const n=c.findIndex(x=>/薬剤|薬の名前|薬名|名前|品名/.test(x));ci=[n<0?0:n,c.findIndex(x=>/1日|１日|一日/.test(x)),h];continue}
+    const name=c[ci[0]];if(!name)continue;
+    let dayV=ci[1]>=0?num(c[ci[1]]):null,st=num(c[ci[2]]);
+    if(c.length===2){st=num(c[1]);dayV=null}
+    if(st==null||st<0||dayV<0){badR.push(name);continue}
+    rows.push({name:name.replace(/[\s　]+/g,' '),day:dayV||0,stock:st,unit:unitOf(name)})}
+  return{rows,bad:badR}}
+const newId=()=>'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const SAVE={
+visit(v){if(!v.visit||v.visit<today())return bad('今日以降の日付を選んでください');put({kind:'settings',id:'settings',visit:v.visit,buffer:Math.min(60,Math.max(0,Math.floor(num(v.buffer)||0)))});return true},
+edit(v,f){
+  const st=num(v.stock),t=today(),old=S[f.id],pos=k=>{const n=num(v[k]);return n>0?n:null};
+  if(!v.name.trim())return bad('薬の名前を入れてください');
+  if(st==null||st<0)return bad('いま手元にある数を入れてください');
+  const m=old?clone(old):{kind:'med',id:newId(),order:Date.now(),since:t,uses:[],log:{}};
+  const was=old?stock(old,t):null,sched=x=>JSON.stringify([x.mode,SLOTS.map(([k])=>x.dose?.[k]||0),x.freq,x.dow,x.on,x.off,x.start,x.end].map(y=>y??null)),before=sched(m);
+  Object.assign(m,{name:v.name.trim(),unit:v.unit,mode:v.mode,meal:v.meal,memo:v.memo.trim(),freq:v.freq,dose:{},dow:[0,1,2,3,4,5,6].filter(i=>v['w'+i]),on:Math.floor(num(v.on)||0)||null,off:Math.max(0,Math.floor(num(v.off)||0)),start:v.start,end:v.end,week:num(v.week),one:pos('one'),maxDay:pos('maxDay'),gap:pos('gap')});
+  for(const[k]of SLOTS)if(pos('d_'+k))m.dose[k]=pos('d_'+k);
+  if(m.week<0)return bad('1週間の目安は0以上で入れてください');
+  if(m.mode==='daily'){
+    if(!Object.keys(m.dose).length)return bad('1回に飲む量を、どれか1つ入れてください');
+    if(m.freq==='dow'&&!m.dow.length)return bad('飲む曜日を選んでください');
+    if(m.freq==='cycle'&&(!m.on||!m.start))return bad('飲む日数と、飲み始めた日を入れてください')}
+  if(old&&old.mode!=='prn'&&m.mode==='prn')m.since=t;
+  if(!old||sched(m)!==before||st!==Math.max(0,was))rebase(m,st,t);
+  put(m);toast('保存しました');return true},
+recv(v,f){const n=num(v.n);if(!(n>0))return bad('数を入れてください');const m=clone(S[f.id]),p=clone(m);rebase(m,Math.max(0,stock(m,today()))+n,today());put(m);toast(`${n}${m.unit}を足しました`,p);return true},
+count(v,f){const n=num(v.n);if(n==null||n<0)return bad('数を入れてください');const m=clone(S[f.id]),p=clone(m);rebase(m,n,today());put(m);toast('残数を直しました',p);return true},
+uses(v,f){const n=num(v.n),at=v.at?new Date(v.at).getTime():Date.now();if(!(n>0))return bad('量を入れてください');if(!(at<=Date.now()+6e4))return bad('時刻が未来になっています');return tryUse(f.id,n,at)},
+check(v,f){addUse(f.id,f.n,f.at);return true},
+import(v){const p=parseTable(v.text);if(!p.rows.length)return bad('薬を読み取れませんでした。名前と残数があるか確認してください');if(!v.date||v.date>today())return bad('数えた日は今日までの日付にしてください');
+  const by=new Map(meds().map(m=>[m.name,m]));let i=0;
+  for(const r of p.rows){const e=by.get(r.name),m=e?clone(e):{kind:'med',id:newId(),order:Date.now()+i++,name:r.name,unit:r.unit,mode:r.day?'daily':'none',dose:r.day?{any:r.day}:{},freq:'every',since:today(),uses:[],log:{}};
+    m.base={n:r.stock+(e&&v.date===today()&&m.mode==='daily'?tookToday(m,today()):0),date:v.date,at:v.date===today()?Date.now():parse(v.date).getTime()};by.set(r.name,m);put(m,true)}
+  render();toast(`${p.rows.length}種類を取り込みました`);return true},
+restore(v){let d;try{d=JSON.parse(v.text)}catch{return bad('控えの文字を読み取れませんでした')}
+  const L=Object.values(d&&typeof d==='object'?d:{}),good=L.length&&L.every(x=>x&&(x.id==='settings'&&x.kind==='settings'||x.kind==='med'&&/^m[a-z0-9]+$/.test(x.id)&&typeof x.name==='string'&&isFinite(x.base?.n)&&/^\d{4}-\d\d-\d\d$/.test(x.base?.date)));
+  if(!good)return bad('このアプリの控えではないようです');L.forEach(x=>put(x,true));render();toast('控えから戻しました');return true}};
+function tryUse(id,n,at){
+  const m=S[id],why=[],d=iso(new Date(at)),sum=r2((m.uses||[]).filter(x=>iso(new Date(x.at))===d).reduce((a,x)=>a+x.n,0)+n);
+  if(m.maxDay&&sum>m.maxDay)why.push(`この日の合計が${sum}${m.unit}になり、1日の上限${m.maxDay}${m.unit}を超えます。`);
+  const near=(m.uses||[]).map(x=>Math.abs(at-x.at)/36e5).sort((a,b)=>a-b)[0];
+  if(m.gap&&near<m.gap)why.push(`ほかの記録との間が約${Math.floor(near*10)/10}時間です。決めた間隔は${m.gap}時間です。`);
+  if(why.length){openForm({type:'check',id,n,at,why});return false}
+  addUse(id,n,at);return true}
+function addUse(id,n,at){const p=clone(S[id]),m=clone(p),cut=Date.now()-200*864e5;m.uses=(m.uses||[]).filter(x=>x.at>cut||x.at>=m.base.at);m.uses.push({id:newId(),at,n});put(m);toast(`${n}${m.unit}を記録しました`,p)}
+function toast(t,undo){undoDoc=undo||null;$('toast').innerHTML=`<span>${esc(t)}</span>${undo?'<button data-a="undo">元に戻す</button>':''}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,undo?8000:3500)}
+async function copy(text,title){try{await navigator.clipboard.writeText(text);toast('コピーしました')}catch{openForm({type:'show',title,text})}}
+function letter(){
+  const r=range(),X=meds().map(m=>({m,c:calc(m,r.days,r.t)})),l=x=>`・${x.m.name}　`;
+  const A=X.filter(x=>x.c.known&&x.c.short>0),B=X.filter(x=>x.c.known&&!x.c.short),C=X.filter(x=>!x.c.known);
+  return[`次の受診 ${jd(conf().visit)}まで（${r.days}日分${conf().buffer?`、予備${conf().buffer}日を含む`:''}）`,'','【足りない薬】',...(A.length?A.map(x=>`${l(x)}あと${x.c.short}${x.m.unit}（残り${x.c.have}／必要${x.c.need}${x.m.mode==='prn'?'の見込み':''}）`):['なし']),...(B.length?['','【足りる薬】',...B.map(x=>`${l(x)}${x.c.over}${x.m.unit}余る`)]:[]),...(C.length?['','【そのほかの残り】',...C.map(x=>`${l(x)}残り${x.c.have}${x.m.unit}`)]:[])].join('\n')}
+function setTick(id,k,v){const m=clone(S[id]),d=day||today(),t=today();m.log=m.log||{};for(const x of Object.keys(m.log))if(x<m.base.date&&x<addD(t,-60))delete m.log[x];m.log[d]={...(m.log[d]||{}),[k]:v};return m}
+const A={
+  help:()=>openForm({type:'help'}),seen:()=>{try{localStorage.setItem('okusuri-seen','1')}catch{}close()},
+  visit:()=>openForm({type:'visit'}),add:()=>openForm({type:'edit'}),import:()=>openForm({type:'import'}),restore:()=>openForm({type:'restore'}),
+  edit:b=>openForm({type:'edit',id:b.dataset.id}),recv:b=>openForm({type:'recv',id:b.dataset.id}),count:b=>openForm({type:'count',id:b.dataset.id}),uses:b=>openForm({type:'uses',id:b.dataset.id}),
+  close,wk:b=>{$('f-visit').value=addD(today(),+b.dataset.n)},
+  del:()=>openForm({...form,sure:true,v:vals()}),del2:()=>{const id=form.id;close();remove(id);toast('削除しました')},
+  use:b=>{const m=S[b.dataset.id];tryUse(m.id,m.one||1,Date.now())},
+  unuse:b=>{const m=clone(S[form.id]);m.uses=m.uses.filter(x=>x.id!==b.dataset.u);put(m);openForm({...form,v:vals()})},
+  undo:()=>{if(undoDoc)put(undoDoc);$('toast').hidden=true},
+  day:b=>{day=addD(day||today(),+b.dataset.n);if(day>=today())day=null;render()},
+  all:b=>{const d=day||today();for(const m of meds())if(m.mode==='daily'&&d>=m.base.date&&doses(m,d).some(x=>x[0]===b.dataset.k))put(setTick(m.id,b.dataset.k,true),true);render()},
+  copy:()=>copy(letter(),'先生に伝える文'),backup:()=>copy(JSON.stringify(S),'データの控え'),
+  retry:()=>{for(const id of[...failed]){failed.delete(id);pump(id)}}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){tab=b.dataset.tab;day=null;render();scrollTo(0,0)}
+  else if(b.dataset.a&&(ready||b.dataset.a==='close'))A[b.dataset.a](b)});
+document.addEventListener('change',e=>{const x=e.target;if(x.dataset.tick){const id=x.id;put(setTick(x.dataset.tick,x.dataset.k,x.checked));$(id)?.focus()}});
+$('q').addEventListener('input',()=>ready&&drawList());
+$('dlg').addEventListener('input',when);
+$('dlg').addEventListener('cancel',()=>{form=null});
+$('dlg').addEventListener('submit',e=>{e.preventDefault();const f=form;if(f&&SAVE[f.type]?.(vals(),f)&&form===f)close()});
+const newDay=()=>{if(today()!==lastDay){lastDay=today();day=null;render()}};
+setInterval(newDay,60000);document.addEventListener('visibilitychange',newDay);
+// 別のタブで変えた内容を取り込む（古い内容での上書きを防ぐ）
+addEventListener('storage',e=>{if(e.key===KEY){lsStore.load();render()}});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(console.error);
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({tab,form:form&&{...form,v:vals()}}));
+const go=d=>{if(d?.tab)tab=d.tab;if(d?.form)form=d.form;boot()};
+hot?.ready?hot.ready(go):go(hot?.data);
+</script>
+</body>
+</html>
