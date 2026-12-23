@@ -361,7 +361,7 @@ async function boot(){
     if(phone&&!installed&&!meds().length){store.note='入力を始める前に、ホーム画面に追加してください。追加のしかたは「使い方」にあります。';note(store.note)}
     navigator.storage?.persist?.().catch(()=>{});
     if(lsStore.msg)note(store.note=lsStore.msg);else if(readDocs(localStorage.getItem(KEY))&&meds().length&&!localStorage.getItem(KEY+'-spare'))lsStore.set().catch(console.error);
-    start();if(!localStorage.getItem('okusuri-seen')&&!meds().length)openForm({type:'intro'})}}
+    start();if(takeRx())openForm({type:'receive'});else if(!localStorage.getItem('okusuri-seen')&&!meds().length)openForm({type:'intro'})}}
 function start(){const first=!ready;ready=true;$('loading').hidden=true;render();if(first&&form)openForm(form)}
 
 /* ---------- 画面 ---------- */
@@ -413,7 +413,7 @@ today(r){const t=today(),d=day||t,[n,a]=tally(d,t),first=meds().filter(m=>m.mode
   return`<div class="row"><div><p>${d===t?'今日':diff(d,t)===1?'きのう':diff(d,t)+'日前'}</p><h2>${jd(d)}</h2><p style="margin-top:4px">${!a?'決まって飲むお薬はありません':n===a?(d===t?'今日の分は、すべて飲みました':'すべて飲んだ記録です'):`あと${a-n}回分`}</p></div>${a?ring('t',n/a,`${n}<small style="display:inline">／${a}</small>`,'飲みました'):''}</div>
   <div class="week">${[6,5,4,3,2,1,0].map(i=>{const x=addD(t,-i),[p,q]=x<first?[0,0]:tally(x,t),o=parse(x);return`<button data-a="goday" data-d="${x}" ${x===d?'aria-current="date"':''} ${x<first?'disabled':''} aria-label="${jd(x)}">${W[o.getDay()]}<b>${o.getDate()}</b><i class="${q&&p===q?'f':''}"></i></button>`}).join('')}</div>`},
 meds(){const n=meds().length;return`<div class="row"><div><h2>お薬の一覧</h2><p>${n?`${n}種類を登録しています`:'まだ登録がありません'}</p></div><button class="main" data-a="add">追加する</button></div>`}};
-const emptyV=()=>`<div class="empty"><svg viewBox="0 0 200 210" aria-hidden="true"><path d="M34 40 48 16H152L166 40V192A8 8 0 0 1 158 200H42A8 8 0 0 1 34 192Z" fill="var(--card)" stroke="var(--act)" stroke-width="2.5"/><path d="M34 40H166" stroke="var(--act)" stroke-width="2.5"/><path d="M56 70H144M56 90H144M56 110H108" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><g transform="rotate(-24 122 158)"><rect x="88" y="142" width="68" height="30" rx="15" fill="var(--soft)" stroke="var(--act)" stroke-width="2.5"/><path d="M122 142H141A15 15 0 0 1 141 172H122Z" fill="var(--act)"/></g></svg><p>いま手元にあるお薬を登録しましょう。<br>薬袋を見ながら、1つずつで大丈夫です。</p><div class="acts"><button class="main" data-a="add">薬を追加</button><button data-a="import">表から取り込む</button></div></div>`;
+const emptyV=()=>`<div class="empty"><svg viewBox="0 0 200 210" aria-hidden="true"><path d="M34 40 48 16H152L166 40V192A8 8 0 0 1 158 200H42A8 8 0 0 1 34 192Z" fill="var(--card)" stroke="var(--act)" stroke-width="2.5"/><path d="M34 40H166" stroke="var(--act)" stroke-width="2.5"/><path d="M56 70H144M56 90H144M56 110H108" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><g transform="rotate(-24 122 158)"><rect x="88" y="142" width="68" height="30" rx="15" fill="var(--soft)" stroke="var(--act)" stroke-width="2.5"/><path d="M122 142H141A15 15 0 0 1 141 172H122Z" fill="var(--act)"/></g></svg><p>いま手元にあるお薬を登録しましょう。<br>薬袋を見ながら、1つずつで大丈夫です。</p><div class="acts"><button class="main" data-a="add">薬を追加</button><button data-a="import">表から取り込む</button><button data-a="restore">控えから戻す</button></div></div>`;
 const usage=(m,t,n=14)=>Array.from({length:n},(_,i)=>{const d=addD(t,i-n+1);return r2((m.uses||[]).filter(x=>iso(new Date(x.at))===d).reduce((a,x)=>a+x.n,0))});
 const extra=(m,t)=>m.mode==='daily'?r2(usage(m,t).reduce((a,x)=>a+x,0)):0;
 const why=({m,c})=>m.mode==='prn'?`${esc(c.by)}：1週間に約${Math.round(c.per*70)/10}${u(m)}`:c.far?'1年以上足ります':c.until?`${jd(c.until)}の分まで足ります`:'今日の分から足りません';
@@ -501,7 +501,10 @@ uses(f){const m=S[f.id],dl=m.mode==='daily',T=dl?doses(m,(f.at||today()).slice(0
 check(f){return`<h2>記録の前に確認</h2>${f.why.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}<p>まだ飲んでいなければ、薬剤師か先生に確認してください。すでに飲んだ場合は、残数を合わせるため記録してください。</p>${ok('飲んだので記録')}`},
 import(f){return`<h2>表から取り込む</h2><p class="sub">Excelで「薬剤名・1日量・現在残薬」を見出しごと選んでコピーし、貼り付けます。「薬の名前,1日量,残数」とカンマで区切った文字でも大丈夫です。1日量が空の薬は、残数だけ取り込みます。</p><label>表の内容<textarea name="text" required></textarea></label><label>残りを数えた日<span class="sub">その日から今日までに飲んだ分は、自動で引きます。</span><input type="date" name="date" required max="${today()}" value="${today()}"></label><div id="pv"></div>${ok('取り込む')}`},
 backup(){return`<h2 tabindex="-1" autofocus style="outline:0">控えを残す</h2><p>いまの記録をまるごと残します。スマホが故障したり、機種を変えたりしても、この控えから戻せます。</p>${canFile()?'<div><button type="button" class="main" style="width:100%" data-a="bkSend">ファイルで残す</button><p class="sub" style="margin-top:8px">'+(ios?'「“ファイル”に保存」を選び、保存先を「iCloud Drive」にしてください。「このiPhone内」では、故障したときに控えも失われます。':'次の画面で、Googleドライブなど、スマホの外の保存先を選んでください。')+'</p></div>':''}<div><button type="button" class="${canFile()?'soft':'main'}" style="width:100%" data-a="bkCopy">文字でコピーする</button><p class="sub" style="margin-top:8px">コピーしたあと、メモアプリなどに貼り付けてください。</p></div><p class="sum">控えには、お薬の名前と飲んだ記録が入っています。ほかの人に見られない場所に残してください。</p><div class="foot"><button type="button" data-a="close">閉じる</button></div>`},
-restore(){return`<h2>控えから戻す</h2><p>控えにあるお薬と受診日で、同じお薬のいまのデータを上書きします。</p><label>控えのファイル<input type="file" id="bkFile" accept=".txt,text/plain"></label><label>または、控えの文字<textarea name="text" required></textarea></label>${ok('戻す')}`},
+restore(){return`<h2>控えから戻す</h2><p>控えにあるお薬と受診日で、同じお薬のいまのデータを上書きします。</p><label>控えのファイル<input type="file" id="bkFile" accept=".txt,text/plain"></label><label>または、控えの文字<textarea name="text" required></textarea></label>${navigator.clipboard?.readText?'<button type="button" class="soft" data-a="bkPaste">コピーした文字を貼り付ける</button>':''}${ok('戻す')}`},
+receive(f){if(!f.data)return`<h2 tabindex="-1" autofocus style="outline:0">お薬データを<br>受け取る</h2><p>QRコードを渡した人から聞いた、6桁の合言葉を入れてください。</p><label>合言葉<input name="code" inputmode="numeric" autocomplete="off" maxlength="12" required></label>${ok('開く')}`;
+ const L=Object.values(f.data),n=L.filter(x=>x.kind==='med').length,v=L.find(x=>x.kind==='settings')?.visit,sf=ios&&!installed;
+ return`<h2 tabindex="-1" autofocus style="outline:0">お薬${n}種類を<br>受け取れます</h2>${v?`<p>次の受診日　${jd(v)}</p>`:''}${sf?'':'<div><button type="button" class="main" style="width:100%" data-a="rxPut">このアプリに入れる</button></div>'}<div><button type="button" class="${sf?'main':'soft'}" style="width:100%" data-a="rxCopy">データをコピーする</button></div>${sf?'<div><h3>コピーしたあと</h3><ol><li>まだなら、Safariの共有ボタンから「ホーム画面に追加」を選ぶ</li><li>ホーム画面の「おくすり」を開く</li><li>「お薬」の画面で「控えから戻す」を押す（見えないときは「データの取り込みと控え」の中）</li><li>「コピーした文字を貼り付ける」、「戻す」の順に押す</li></ol></div>':''}<p class="sum">すでに同じお薬を手で入力しているときは、二重に並びます。先に消してから入れてください。</p><div class="foot"><button type="button" data-a="close">閉じる</button></div>`},
 show(f){return`<h2>${esc(f.title)}</h2><p>自動でコピーできませんでした。下の文字を長押ししてコピーしてください。</p><textarea readonly name="text">${esc(f.text)}</textarea><div class="foot"><button type="button" data-a="close">閉じる</button></div>`}};
 const ok=t=>`<div class="foot"><p class="warn" id="err" role="alert"></p><div class="g2"><button type="button" data-a="close">やめる</button><button class="main">${t}</button></div></div>`;
 function vals(){const o={},f=$('dlg').querySelector('form');if(f)for(const e of f.elements)if(e.name&&!(e.type==='radio'&&!e.checked))o[e.name]=e.type==='checkbox'?e.checked:e.value;return o}
@@ -541,7 +544,23 @@ function parseTable(text){
     rows.push({name:name.replace(/[\s　]+/g,' '),day:dayV||0,stock:st,unit:unitOf(name)})}
   return{rows,bad:badR}}
 const newId=()=>'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+/* QRコードで渡すデータ：#k= のうしろに、塩16・IV12・暗号文（薬の一覧を圧縮したもの）。サーバーには送られない */
+const RX='#k=';let rx=null;
+function takeRx(){if(!location.hash.startsWith(RX))return false;rx=location.hash.slice(RX.length);history.replaceState(null,'',location.pathname);return true}
+async function openRx(t,code){
+  const b=Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:600000},k,{name:'AES-GCM',length:256},false,['decrypt']);
+  const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},key,b.slice(28));
+  const d=JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+  // d:数えた日 v:受診日 p:番号の頭 m:[名前,残り,1日量,単位]
+  const o={settings:{kind:'settings',id:'settings',visit:d.v||'',buffer:0}};
+  d.m.forEach(([name,n,q,unit],i)=>{const id=d.p+pad(i+1);o[id]={kind:'med',id,order:i+1,since:d.d,uses:[],log:{},name,unit:unit||'錠',mode:q?'daily':'none',dose:q?{any:q}:{},freq:'every',base:{n,date:d.d,at:parse(d.d).getTime()}}});
+  return o}
 const SAVE={
+receive(v,f){const c=String(v.code||'').normalize('NFKC').replace(/\D/g,'');if(c.length!==6)return bad('6桁の数字を入れてください');
+  if(!window.DecompressionStream)return bad('このスマホのブラウザでは開けません。iPhoneやブラウザを新しくしてから、もう一度お試しください');
+  bad('確かめています…');openRx(rx,c).then(data=>{if(form===f)openForm({type:'receive',data})},e=>{if(form===f)bad(e.name==='OperationError'?'合言葉が違います':'QRコードを読み取れませんでした。もう一度、全体が写るように読み取ってください')});return false},
 bulk(v){const L=meds().filter(m=>String(v['r_'+m.id]||'').trim()),c=conf(),moved=v.visit&&v.visit!==c.visit;
   if(L.some(m=>!(num(v['r_'+m.id])>=0)))return bad('受け取った数は数字で入れてください');
   if(moved&&v.visit<today())return bad('受診日は今日以降の日付にしてください');
@@ -622,6 +641,9 @@ const A={
   all:b=>{const d=day||today(),p=[];for(const m of meds())if(m.mode==='daily'&&d>=m.base.date&&doses(m,d).some(x=>x[0]===b.dataset.k)){p.push(clone(m));put(setTick(m.id,b.dataset.k,true),true)}render();toast(`${SLOTS.find(x=>x[0]===b.dataset.k)[1]}のお薬を記録しました`,p)},
   copy:()=>copy(letter(),'先生に伝える文'),backup:()=>openForm({type:'backup'}),later:()=>setBk({later:today()}),
   bkSend:async()=>{try{await navigator.share({files:[bkFile()]})}catch(e){if(e.name!=='AbortError'){console.error(e);toast('ファイルを渡せませんでした。「文字でコピーする」を使ってください')}return}setBk({at:Date.now()});close();toast('控えを残しました')},
+  bkPaste:async()=>{try{const t=await navigator.clipboard.readText(),x=$('dlg').querySelector('textarea[name=text]');if(x)x.value=t;bad('')}catch{bad('貼り付けできませんでした。上の欄を長押しして「ペースト」を選んでください')}},
+  rxPut:()=>{if(SAVE.restore({text:JSON.stringify(form.data)}))close()},
+  rxCopy:async()=>{const t=JSON.stringify(form.data);try{await navigator.clipboard.writeText(t);const b=$('dlg').querySelector('[data-a=rxCopy]');b.textContent='コピーしました'}catch{openForm({type:'show',title:'お薬データ',text:t})}},
   bkCopy:async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t)}catch{return openForm({type:'show',title:'データの控え',text:t})}setBk({at:Date.now()});close();toast('コピーしました。メモなどに貼り付けてください')},
   retry:()=>{for(const id of[...failed]){failed.delete(id);pump(id)}}};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -638,6 +660,7 @@ const newDay=()=>{if(today()!==lastDay){lastDay=today();day=null;render()}};
 setInterval(()=>{newDay();if(ready&&tab==='today'&&!$('dlg').open)drawPrn()},60000);document.addEventListener('visibilitychange',()=>{newDay();if(ready&&!document.hidden)drawPrn()});
 // 別のタブで変えた内容を取り込む（古い内容での上書きを防ぐ）
 addEventListener('storage',e=>{if(e.key===KEY){lsStore.load();render()}});
+addEventListener('hashchange',()=>{if(ready&&takeRx())openForm({type:'receive'})});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(console.error);
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({tab,form:form&&{...form,v:vals()}}));
